@@ -1,0 +1,107 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: colorapp-cm
+data:
+  COLOR: "blue"
+  COLOR2: "green"
+
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: color-secret
+  namespace: default
+type: Opaque
+data:
+  PASSWORD: bXlzZWN1cmVwYXNzd29yZA==
+
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: color-deployment
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: color-app
+  template:
+    metadata:
+      labels:
+        app: color-app
+    spec:
+      containers:
+      - name: color-container
+        image: minaamin/color-app:v1
+        # envFrom:
+        # - configMapRef:
+        #     name: colorapp-cm
+        # env:
+        # - name: COLOR
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: colorapp-cm
+        #       key: COLOR
+              
+        # - name: COLOR2
+        #   valueFrom:
+        #     configMapKeyRef:
+        #       name: colorapp-cm
+        #       key: COLOR2
+
+        ports:
+        - containerPort: 5000
+
+        env:
+        - name: COLOR
+          valueFrom:
+            configMapKeyRef:
+              name: colorapp-cm
+              key: COLOR
+
+        - name: PASSWORD
+          valueFrom:
+            secretKeyRef:
+              name: color-secret
+              key: PASSWORD
+
+        resources:
+          limits:
+            cpu: "100m"
+            memory: "128Mi"
+          requests:
+            cpu: "100m"
+            memory: "128Mi"
+
+---
+
+apiVersion: v1
+kind: Service
+metadata:
+  name: color-service
+spec:
+  selector:
+    app: color-app
+  ports:
+  - port: 80
+    targetPort: 5000
+  type: ClusterIP
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: color-ingress
+spec:
+  rules:
+  - host: colorapp.local
+    http:
+      paths:
+      - path: /
+        pathType: Prefix
+        backend:
+          service:
+            name: color-service
+            port:
+              number: 80
+
